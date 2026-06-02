@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Booking</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Yandex Maps API -->
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=YOUR_API_KEY&lang=ru_RU" type="text/javascript"></script>
+</head>
+<body>
+
+<!-- ===== ШАПКА ===== -->
+<header class="header">
+    <div class="container">
+        <div class="header__logo">🍽️ RestaurantBook</div>
+        <nav class="header__nav">
+            <a href="#restaurants" class="nav-link">Рестораны</a>
+            <a href="#booking" class="nav-link">Бронирование</a>
+        </nav>
+        <div class="header__auth" id="authBlock">
+            <button class="btn btn--outline" onclick="openModal('loginModal')">Войти</button>
+            <button class="btn btn--primary" onclick="openModal('registerModal')">Регистрация</button>
+        </div>
+        <div class="header__user hidden" id="userBlock">
+            <span id="userName"></span>
+            <a href="/admin" class="btn btn--outline btn--sm" id="adminLink" style="display:none">Админ</a>
+            <button class="btn btn--outline btn--sm" onclick="openModal('myBookingsModal')">Мои брони</button>
+            <button class="btn btn--ghost btn--sm" onclick="logout()">Выйти</button>
+        </div>
+    </div>
+</header>
+
+<!-- ===== HERO ===== -->
+<section class="hero">
+    <div class="hero__content">
+        <h1 class="hero__title">Забронируй столик<br>в лучших ресторанах</h1>
+        <p class="hero__subtitle">Быстрое бронирование, карта зала, мгновенное подтверждение</p>
+        <button class="btn btn--primary btn--lg" onclick="scrollTo('restaurants')">Выбрать ресторан</button>
+    </div>
+</section>
+
+<!-- ===== ПОИСК ДОСТУПНЫХ СТОЛИКОВ ===== -->
+<section class="search-section" id="booking">
+    <div class="container">
+        <h2 class="section-title">Найти свободный столик</h2>
+        <div class="search-form card">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Ресторан</label>
+                    <select id="searchRestaurant" class="form-control">
+                        <option value="">Загрузка...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Дата и время</label>
+                    <input type="datetime-local" id="searchDate" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Гостей</label>
+                    <input type="number" id="searchGuests" class="form-control" value="2" min="1" max="20">
+                </div>
+                <div class="form-group">
+                    <label>Длительность</label>
+                    <select id="searchDuration" class="form-control">
+                        <option value="60">1 час</option>
+                        <option value="120" selected>2 часа</option>
+                        <option value="180">3 часа</option>
+                        <option value="240">4 часа</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn btn--primary btn--block" onclick="searchAvailability()">
+                🔍 Найти свободные столики
+            </button>
+        </div>
+
+        <!-- Результаты поиска -->
+        <div id="searchResults" class="search-results hidden">
+            <h3 class="search-results__title"></h3>
+            <div id="tablesGrid" class="tables-grid"></div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== РЕСТОРАНЫ ===== -->
+<section class="section" id="restaurants">
+    <div class="container">
+        <h2 class="section-title">Наши рестораны</h2>
+        <div id="restaurantsList" class="restaurants-grid">
+            <div class="loading">Загрузка...</div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== КАРТА ===== -->
+<section class="section" id="map-section">
+    <div class="container">
+        <h2 class="section-title">На карте</h2>
+        <div id="yandexMap" class="map-container"></div>
+    </div>
+</section>
+
+
+<!-- ==================== МОДАЛЬНЫЕ ОКНА ==================== -->
+
+<!-- Логин -->
+<div class="modal" id="loginModal">
+    <div class="modal__overlay" onclick="closeModal('loginModal')"></div>
+    <div class="modal__content card">
+        <button class="modal__close" onclick="closeModal('loginModal')">✕</button>
+        <h2>Вход</h2>
+        <div id="loginError" class="alert alert--error hidden"></div>
+        <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="loginEmail" class="form-control" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+            <label>Пароль</label>
+            <input type="password" id="loginPassword" class="form-control" placeholder="••••••">
+        </div>
+        <button class="btn btn--primary btn--block" onclick="login()">Войти</button>
+        <p class="text-center mt-2">
+            Нет аккаунта? 
+            <a href="#" onclick="switchModal('loginModal','registerModal')">Зарегистрироваться</a>
+        </p>
+    </div>
+</div>
+
+<!-- Регистрация -->
+<div class="modal" id="registerModal">
+    <div class="modal__overlay" onclick="closeModal('registerModal')"></div>
+    <div class="modal__content card">
+        <button class="modal__close" onclick="closeModal('registerModal')">✕</button>
+        <h2>Регистрация</h2>
+        <div id="registerError" class="alert alert--error hidden"></div>
+        <div class="form-group">
+            <label>Имя</label>
+            <input type="text" id="registerName" class="form-control" placeholder="Иван Иванов">
+        </div>
+        <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="registerEmail" class="form-control" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+            <label>Телефон</label>
+            <input type="tel" id="registerPhone" class="form-control" placeholder="+7 900 000-00-00">
+        </div>
+        <div class="form-group">
+            <label>Пароль</label>
+            <input type="password" id="registerPassword" class="form-control" placeholder="Минимум 6 символов">
+        </div>
+        <button class="btn btn--primary btn--block" onclick="register()">Зарегистрироваться</button>
+    </div>
+</div>
+
+<!-- Подтверждение бронирования -->
+<div class="modal" id="bookingModal">
+    <div class="modal__overlay" onclick="closeModal('bookingModal')"></div>
+    <div class="modal__content card">
+        <button class="modal__close" onclick="closeModal('bookingModal')">✕</button>
+        <h2>Подтверждение бронирования</h2>
+        <div id="bookingInfo" class="booking-info"></div>
+        <div class="form-group">
+            <label>Пожелания (необязательно)</label>
+            <textarea id="bookingRequests" class="form-control" rows="3"
+                      placeholder="Например: столик у окна, украсить стол к дню рождения..."></textarea>
+        </div>
+        <div id="bookingError" class="alert alert--error hidden"></div>
+        <button class="btn btn--primary btn--block" onclick="confirmBooking()">✅ Забронировать</button>
+    </div>
+</div>
+
+<!-- Мои бронирования -->
+<div class="modal modal--wide" id="myBookingsModal">
+    <div class="modal__overlay" onclick="closeModal('myBookingsModal')"></div>
+    <div class="modal__content card">
+        <button class="modal__close" onclick="closeModal('myBookingsModal')">✕</button>
+        <h2>Мои бронирования</h2>
+        <div id="myBookingsList" class="bookings-list">
+            <div class="loading">Загрузка...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Уведомление (toast) -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/js/api.js"></script>
+<script src="/static/js/app.js"></script>
+<script src="/static/js/map.js"></script>
+</body>
+</html>
